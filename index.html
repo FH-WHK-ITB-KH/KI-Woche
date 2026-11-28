@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meine Woche mit KI</title>
+<title>KI im Management</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -115,12 +115,30 @@ dialog h3{margin:0 0 8px}
 .qrcard{background:#fff;border-radius:20px;padding:24px;text-align:center;max-width:92vw}
 #qrbox svg{width:min(70vh,80vw);height:auto;display:block;margin:0 auto}
 #qrurl{font-size:22px;font-weight:700;word-break:break-all}
+/* Stimmungsbild */
+.moodq{border-top:1px solid var(--line);padding:10px 0}.moodq:first-of-type{border-top:0}
+.moodq p{margin:0 0 6px;font-weight:600}
+.likert{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.likert button{border:1px solid var(--line);background:#fff;border-radius:10px;min-height:44px;font-weight:800;font-size:18px}
+.likert button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
+.mres{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:8px 18px;min-height:0;overflow:auto}
+.mres h2{margin:0;font-size:28px}
+.mrow .lab{display:flex;justify-content:space-between;gap:16px;align-items:baseline;font-size:21px;font-weight:700;margin-bottom:6px}
+.mrow .lab span{white-space:nowrap;font-size:17px;color:var(--muted)}
+.mrow .lab span b{font-size:26px;color:var(--blue)}
+.sbar{display:flex;height:46px;border-radius:10px;overflow:hidden;background:#eef1f8}
+.sbar div{display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;min-width:0;overflow:hidden;white-space:nowrap}
+.sbar .v1{background:#c9d3ec;color:#1d2b55}.sbar .v2{background:#9fb1df;color:#1d2b55}.sbar .v3{background:#6f8ad0}.sbar .v4{background:#3d63c4}.sbar .v5{background:#00279B}
+.sbar.wait{display:grid;place-items:center;color:var(--muted);font-weight:700}
+.pair{display:grid;grid-template-columns:90px 1fr;gap:8px 12px;align-items:center}.pair>span{font-weight:800;color:var(--muted)}
+.mleg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.mleg i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:4px;vertical-align:-2px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <h1>Meine Woche mit KI</h1>
+  <h1 id="ttl">KI im Management</h1>
   <span class="phase" id="ph"></span>
   <span class="sp"></span>
   <span class="sim" id="modeinfo"></span>
@@ -149,8 +167,10 @@ const CATS=['Studium','Arbeit und Praktikum','Alltag'];
 const QN={1:['Wichtig und dringend','Sofort selbst erledigen'],2:['Wichtig, nicht dringend','Einplanen'],3:['Dringend, nicht wichtig','Delegieren'],4:['Weder wichtig noch dringend','Streichen']};
 const SQ={1:'Wichtig + dringend',2:'Wichtig, nicht dringend',3:'Dringend, nicht wichtig',4:'Weder noch'};
 const quad=(w,d)=>w&&d?1:w?2:d?3:4;
-const PHASES=['eingabe','beendet','freigegeben','gruppen','auswahl','bearbeitung','praesentation'];
-const PLBL={eingabe:'Umfrage läuft',beendet:'Umfrage beendet',freigegeben:'Ansicht freigegeben',gruppen:'Gruppen eingeteilt',auswahl:'Fallauswahl',bearbeitung:'Bearbeitung',praesentation:'Präsentation'};
+const PHASES=['stimmung','stimmung_ergebnis','eingabe','beendet','freigegeben','gruppen','auswahl','bearbeitung','praesentation','rueckblick','rueckblick_ergebnis'];
+const MOODQ=['Ich nutze KI ganz selbstverständlich in meinem Alltag.','Ich mache mir Sorgen, dass KI meinen künftigen Job überflüssig macht.','Ich kann gut einschätzen, wann KI richtig liegt und wann nicht.'];
+const isMood=p=>['stimmung','stimmung_ergebnis','rueckblick','rueckblick_ergebnis'].includes(p);
+const PLBL={stimmung:'Stimmungsbild läuft',stimmung_ergebnis:'Stimmungsbild',rueckblick:'Rückblick läuft',rueckblick_ergebnis:'Rückblick',eingabe:'Umfrage läuft',beendet:'Umfrage beendet',freigegeben:'Ansicht freigegeben',gruppen:'Gruppen eingeteilt',auswahl:'Fallauswahl',bearbeitung:'Bearbeitung',praesentation:'Präsentation'};
 const TASK=`<p style="margin:0 0 4px">Nehmt den Fall als typische Aufgabe – egal, wer ihn eingetragen hat.</p><ol>
  <li><b>Aufgabe verstehen:</b> Worum geht es bei der Aufgabe eigentlich? Was würde die KI typischerweise machen, was bliebe beim Menschen?</li>
  <li><b>Gewinn und Verlust:</b> Was spart man, wenn die KI es macht? Was würde man beim Selbermachen lernen oder gewinnen?</li>
@@ -185,7 +205,8 @@ const Remote={
   pick:(t,key,text)=>Remote.call('pick_item',{p_code:CODE,p_token:t,p_key:key,p_text:text}),
   unpick:t=>Remote.call('unpick_item',{p_code:CODE,p_token:t}),
   login:(t,pin)=>Remote.call('admin_login',{p_code:CODE,p_token:t,p_pin:pin}),
-  op:(t,op,arg)=>Remote.call('admin_op',{p_code:CODE,p_token:t,p_op:op,p_arg:arg||{}})
+  op:(t,op,arg)=>Remote.call('admin_op',{p_code:CODE,p_token:t,p_op:op,p_arg:arg||{}}),
+  mood:(t,rd,i,v)=>Remote.call('set_mood',{p_code:CODE,p_token:t,p_round:rd,p_item:i,p_val:v})
 };
 
 // --- Demo: dieselben Funktionen lokal, mit 30 simulierten Teilnehmenden ---
@@ -196,10 +217,18 @@ const NAMES=['Lea','Jonas','Mia','Paul','Emma','Ben','Hannah','Lukas','Sophie','
 const Demo={
   db:null,
   load(){this.db=ls.get('mwk-demo-db',null)||this.fresh();},
-  fresh(){return {s:{phase:'eingabe',allowed:[2],cap:1,dur:20,timer_end:null,n_groups:0,cur:null,draws:[],sel_open_at:0,rev:0,t0:Date.now(),tEnd:0},players:{},entries:[],admins:[],choices:{},nextId:1,simDone:0}},
+  fresh(){return {moods:{},s:{phase:'stimmung',allowed:[2],cap:1,dur:20,timer_end:null,n_groups:0,cur:null,draws:[],sel_open_at:0,rev:0,t0:Date.now(),tEnd:0},players:{},entries:[],admins:[],choices:{},nextId:1,simDone:0}},
   save(){ls.set('mwk-demo-db',this.db)},
   bump(){this.db.s.rev++;this.save()},
   err(m){throw new Error(m)},
+  simMood(){ // simulierte Teilnehmende treten bei und beantworten das Stimmungsbild bzw. den Rückblick
+    const D=this.db,s=D.s;D.moods=D.moods||{};if(!['stimmung','rueckblick'].includes(s.phase))return;const t=(Date.now()-(s.tm0||s.t0))/1000;let ch=false;
+    const pref=[[4,5,3,4,5,2,4,3],[2,3,4,1,3,4,2,5],[4,4,3,5,4,3,4,2]],pref2=[3,2,3,4,2,3,2,3];
+    NAMES.forEach((n,i)=>{const k='sim'+i;if(t<1+i*0.6)return;if(!D.players[k]){D.players[k]={name:n,cat:i%3,grp:null,sim:true};ch=true}
+      if(s.phase==='stimmung'){[1,2,3].forEach(it=>{const key=k+'|1|'+it;if(D.moods[key]==null){D.moods[key]=pref[it-1][(i*3+it)%8];ch=true}})}
+      else{const key=k+'|2|3';if(D.moods[key]==null){D.moods[key]=pref2[i%8];ch=true}}});
+    if(ch)this.bump();
+  },
   sim(){ // simulierte Teilnehmende treten bei und tragen ein, solange die Umfrage läuft
     const D=this.db,s=D.s;if(s.phase!=='eingabe')return;const t=(Date.now()-s.t0)/1000;let ch=false;
     NAMES.forEach((n,i)=>{const k='sim'+i;if(!D.players[k]&&t>=2+i*0.8){D.players[k]={name:n,cat:i%3,grp:null,sim:true};ch=true}});
@@ -215,16 +244,19 @@ const Demo={
       const it=its[Math.floor(Math.random()*Math.min(3,its.length))];D.choices[g]={key:it.key,text:it.t,by_token:mem[0][0],by_name:mem[0][1].name};ch=true}
     if(ch)this.bump();
   },
-  async state(t,rev){this.load();this.sim();this.simPick();const D=this.db,s=D.s;const now=Date.now();
+  async state(t,rev){this.load();this.simMood();this.sim();this.simPick();const D=this.db,s=D.s;const now=Date.now();D.moods=D.moods||{};
     if(rev===s.rev)return {same:true,rev:s.rev,now};
-    const adm=D.admins.includes(t),me=D.players[t],all=adm||!['eingabe','beendet'].includes(s.phase);
+    const adm=D.admins.includes(t),me=D.players[t],all=adm||!['stimmung','stimmung_ergebnis','eingabe','beendet'].includes(s.phase);
+    const mm={},agg={};Object.entries(D.moods).forEach(([k,v])=>{const [tk,rd,it]=k.split('|');if(tk===t)mm[rd+'_'+it]=v;const a=(agg[rd+'|'+it]=agg[rd+'|'+it]||[0,0,0,0,0]);a[v-1]++});
+    const nm=rd=>new Set(Object.keys(D.moods).filter(k=>k.split('|')[1]===String(rd)).map(k=>k.split('|')[0])).size;
     const grps={};Object.values(D.players).forEach(p=>{if(p.grp&&(adm||(me&&p.grp===me.grp)))(grps[p.grp]=grps[p.grp]||[]).push(p.name)});
     return {rev:s.rev,now,phase:s.phase,allowed:s.allowed,cap:s.cap,dur:s.dur,timer_end:s.timer_end,cur:s.cur,draws:s.draws,n_groups:s.n_groups,admin:adm,
       me:me?{name:me.name,cat:me.cat,grp:me.grp}:null,mine:D.entries.filter(e=>e.token===t).map(e=>({id:e.id,text:e.text,w:e.w,d:e.d,e:e.e})),
       n_players:Object.keys(D.players).length,n_entries:D.entries.length,
       entries:all?D.entries.map(e=>({cat:e.cat,text:e.text,w:e.w,d:e.d,e:e.e,own:e.token===t})):null,
       groups:Object.keys(grps).sort((a,b)=>a-b).map(g=>({grp:+g,members:grps[g].sort()})),
-      choices:Object.entries(D.choices).map(([g,c])=>({grp:+g,key:c.key,text:c.text,by_name:c.by_name,by_me:c.by_token===t}))};
+      choices:Object.entries(D.choices).map(([g,c])=>({grp:+g,key:c.key,text:c.text,by_name:c.by_name,by_me:c.by_token===t})),
+      mood_mine:mm,n_mood:{r1:nm(1),r2:nm(2)},mood:adm?Object.entries(agg).map(([k,c])=>({r:+k.split('|')[0],i:+k.split('|')[1],c})).sort((a,b)=>a.r-b.r||a.i-b.i):null};
   },
   async join(t,name){this.load();name=String(name||'').trim().slice(0,24);if(!name)this.err('Bitte einen Benutzernamen eingeben');const D=this.db;D.players[t]=D.players[t]?{...D.players[t],name}:{name,cat:Math.floor(Math.random()*3),grp:null};this.bump();return this.state(t)},
   async add(t,x){this.load();const D=this.db,p=D.players[t];if(!p)this.err('Bitte zuerst einen Benutzernamen eingeben');if(D.s.phase!=='eingabe')this.err('Die Umfrage ist beendet');
@@ -236,10 +268,17 @@ const Demo={
     if(Object.values(D.choices).filter(c=>c.key===key).length>=s.cap)this.err('Dieser Fall ist schon vergeben');
     D.choices[p.grp]={key,text,by_token:t,by_name:p.name};this.bump();return this.state(t)},
   async unpick(t){this.load();const D=this.db;if(D.s.phase!=='auswahl')this.err('Die Auswahl ist gerade nicht offen');for(const g in D.choices)if(D.choices[g].by_token===t)delete D.choices[g];this.bump();return this.state(t)},
+  async mood(t,rd,i,v){this.load();const D=this.db,s=D.s;D.moods=D.moods||{};if(!D.players[t])this.err('Bitte zuerst einen Benutzernamen eingeben');
+    if(!((rd===1&&s.phase==='stimmung'&&i>=1&&i<=3)||(rd===2&&s.phase==='rueckblick'&&i===3)))this.err('Diese Frage ist gerade nicht offen');
+    if(!(v>=1&&v<=5))this.err('Bitte einen Wert von 1 bis 5 wählen');D.moods[t+'|'+rd+'|'+i]=v;this.bump();return this.state(t)},
   async login(t,pin){this.load();if(pin!=='123456')return {error:'Der Code ist falsch.'};if(!this.db.admins.includes(t))this.db.admins.push(t);this.bump();return this.state(t)},
   async op(t,op,arg={}){this.load();const D=this.db,s=D.s;if(!D.admins.includes(t))this.err('Nur für die Spielleitung');const P=Object.entries(D.players);
     const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-    if(op==='end'&&s.phase==='eingabe'){s.phase='beendet';s.tEnd=Date.now()}
+    if(op==='mood_end'&&s.phase==='stimmung')s.phase='stimmung_ergebnis';
+    else if(op==='start'&&s.phase==='stimmung_ergebnis'){s.phase='eingabe';s.t0=Date.now()}
+    else if(op==='review'&&s.phase==='praesentation'){s.phase='rueckblick';s.tm0=Date.now()}
+    else if(op==='review_end'&&s.phase==='rueckblick')s.phase='rueckblick_ergebnis';
+    else if(op==='end'&&s.phase==='eingabe'){s.phase='beendet';s.tEnd=Date.now()}
     else if(op==='release'&&s.phase==='beendet')s.phase='freigegeben';
     else if(op==='groups'&&['freigegeben','gruppen'].includes(s.phase)){const n=Math.max(2,Math.min(30,+arg.n||2));D.choices={};P.forEach(([k,p])=>p.grp=null);shuffle(P.map(([k])=>k)).forEach((k,i)=>D.players[k].grp=i%n+1);s.n_groups=n;s.phase='gruppen'}
     else if(op==='selopen'&&s.phase==='gruppen'){D.choices={};s.phase='auswahl';s.sel_open_at=Date.now()}
@@ -250,7 +289,11 @@ const Demo={
     else if(op==='present'&&s.phase==='bearbeitung')s.phase='praesentation';
     else if(op==='draw'&&s.phase==='praesentation'&&s.n_groups>0){let g;do{g=1+Math.floor(Math.random()*s.n_groups)}while(s.n_groups>1&&g===s.cur);s.cur=g;s.draws.push(g)}
     else if(op==='back'){
-      if(s.phase==='beendet'){s.phase='eingabe';s.t0+=Date.now()-(s.tEnd||Date.now())}
+      if(s.phase==='stimmung_ergebnis')s.phase='stimmung';
+      else if(s.phase==='eingabe')s.phase='stimmung_ergebnis';
+      else if(s.phase==='rueckblick')s.phase='praesentation';
+      else if(s.phase==='rueckblick_ergebnis')s.phase='rueckblick';
+      else if(s.phase==='beendet'){s.phase='eingabe';s.t0+=Date.now()-(s.tEnd||Date.now())}
       else if(s.phase==='freigegeben')s.phase='beendet';
       else if(s.phase==='gruppen'){D.choices={};P.forEach(([k,p])=>p.grp=null);s.n_groups=0;s.phase='freigegeben'}
       else if(s.phase==='auswahl'){D.choices={};s.phase='gruppen'}
@@ -283,6 +326,23 @@ const full=k=>claimsOf(k).length>=(G.cap||1);
 const myGroup=()=>G&&G.me&&G.me.grp||0;
 const myChoice=()=>G.choices.find(c=>c.grp===myGroup());
 const joinUrl=()=>location.origin+location.pathname+(new URLSearchParams(location.search).get('s')?'?s='+CODE:'');
+const moodCounts=(rd,i)=>{const m=(G.mood||[]).find(x=>x.r===rd&&x.i===i);return m?m.c:[0,0,0,0,0]};
+const moodMean=c=>{const n=c.reduce((a,b)=>a+b,0);return n?(c.reduce((a,b,k)=>a+b*(k+1),0)/n):null};
+function sbar(c,hide){const n=c.reduce((a,b)=>a+b,0);if(hide||!n)return `<div class="sbar wait">${n?'Ergebnis nach dem Beenden':'noch keine Antworten'}</div>`;
+  return `<div class="sbar">${c.map((v,k)=>v?`<div class="v${k+1}" style="flex:${v}" title="${k+1}: ${v}">${Math.round(v/n*100)>=8?Math.round(v/n*100)+' %':''}</div>`:'').join('')}</div>`}
+const mleg=`<div class="mleg">${[1,2,3,4,5].map(k=>`<span><i class="v${k}" style="background:${['#c9d3ec','#9fb1df','#6f8ad0','#3d63c4','#00279B'][k-1]}"></i>${k}${k===1?' trifft gar nicht zu':k===5?' trifft voll zu':''}</span>`).join('')}</div>`;
+function moodResults(){
+  const ph=G.phase,fmtM=m=>m==null?'–':m.toFixed(1).replace('.',',');
+  if(ph==='stimmung'||ph==='stimmung_ergebnis'){const hide=ph==='stimmung';
+    return `<div class="mres"><h2>Wie geht es euch mit KI?</h2>${MOODQ.map((q,k)=>{const c=moodCounts(1,k+1);return `<div class="mrow"><div class="lab">${esc(q)}${hide?'':`<span>Mittelwert <b>${fmtM(moodMean(c))}</b></span>`}</div>${sbar(c,hide)}</div>`}).join('')}${mleg}</div>`}
+  const hide=ph==='rueckblick',a=moodCounts(1,3),b=moodCounts(2,3);
+  return `<div class="mres"><h2>Zum Schluss noch einmal</h2><div class="mrow"><div class="lab">${esc(MOODQ[2])}</div>
+    <div class="pair"><span>Anfang<br><b style="color:var(--blue);font-size:22px">${fmtM(moodMean(a))}</b></span>${sbar(a,false)}<span>Jetzt<br><b style="color:var(--blue);font-size:22px">${hide?'…':fmtM(moodMean(b))}</b></span>${sbar(b,hide)}</div></div>${mleg}</div>`}
+function moodForm(rd,items,title,intro){
+  const mm=G.mood_mine||{},done=items.every(i=>mm[rd+'_'+i]);
+  return `<main class="solo"><div class="center"><div class="card"><h2>${title}</h2><p class="note">${intro}</p>${items.map(i=>`<div class="moodq"><p>${esc(MOODQ[i-1])}</p><div class="likert">${[1,2,3,4,5].map(v=>`<button data-mood="${rd}:${i}:${v}" aria-pressed="${mm[rd+'_'+i]===v}">${v}</button>`).join('')}</div><div class="scale"><span>trifft gar nicht zu</span><span>trifft voll zu</span></div></div>`).join('')}
+   ${done?'<p style="margin:8px 0 0;font-weight:700;color:var(--green)">Danke! Bis die Spielleitung beendet, kannst du noch ändern.</p>':''}</div></div></main>`}
+function waitCard(h,p){return `<main class="solo"><div class="center"><div class="card"><h2>${h}</h2><p>${p}</p></div></div></main>`}
 
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
 async function act(fn){if(U.busy)return;U.busy=true;try{const r=await fn();if(r&&r.error)toast(r.error);else if(r&&r.rev!==undefined)apply(r)}catch(e){toast(e.message)}finally{U.busy=false}}
@@ -304,22 +364,31 @@ function matrixHtml(mode){
 function loginView(){return `<main class="solo"><div class="center"><div class="card"><h2>Spielleitung</h2><p>Bitte den 6-stelligen Code eingeben.${LIVE?'':' <span class="note">(Demo: 123456)</span>'}</p><div class="row"><input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" style="max-width:12em;font-size:22px;letter-spacing:.3em;text-align:center"><button class="btn" data-act="login">Anmelden</button></div></div></div></main>`}
 function leadSide(){
   const ph=G.phase;const ng=U.ng??Math.max(2,Math.round(G.n_players/4));const dur=U.dur??G.dur;let a='';
+  const qrjoin=`<div class="join"><div id="qrsmall"></div><div><p class="note" style="margin:0">Teilnehmen unter</p><b style="word-break:break-all">${esc(joinUrl())}</b><br><button class="btn ghost" data-act="qr" style="margin-top:6px;min-height:32px;padding:4px 10px">QR-Code groß</button></div></div>`;
+  if(ph==='stimmung')a=`<button class="btn wide" data-act="mood_end">Stimmungsbild beenden</button>${qrjoin}`;
+  if(ph==='stimmung_ergebnis')a=`<button class="btn alt wide" data-act="start">Weiter: Meine Woche mit KI starten</button><p class="note" style="margin:6px 0 0">Erst in Block A drücken. Bis dahin sehen alle nur „Gleich geht es weiter“.</p>`;
+  if(ph==='rueckblick')a=`<button class="btn wide" data-act="review_end">Rückblick beenden</button>`;
+  if(ph==='rueckblick_ergebnis')a=`<p style="margin:0"><b>Fertig.</b> Vorher und nachher stehen links.</p>`;
   if(ph==='eingabe')a=`<button class="btn wide" data-act="end">Umfrage beenden</button><div class="join"><div id="qrsmall"></div><div><p class="note" style="margin:0">Teilnehmen unter</p><b style="word-break:break-all">${esc(joinUrl())}</b><br><button class="btn ghost" data-act="qr" style="margin-top:6px;min-height:32px;padding:4px 10px">QR-Code groß</button></div></div>`;
   if(ph==='beendet')a=`<button class="btn wide" data-act="release">Ansicht freigeben</button><p class="note" style="margin:6px 0 0">Alle sehen dann die Matrix und die Aufgabe.</p>`;
   if(ph==='freigegeben')a=`<h3>Gruppen einteilen</h3><div class="row"><label for="ng" class="note">Anzahl Gruppen</label><input type="number" id="ng" min="2" max="30" value="${ng}"><button class="btn" data-act="groups">Zufällig einteilen</button></div><p class="note" style="margin:6px 0 0">${G.n_players} Teilnehmende · Vorschlag: ${Math.max(2,Math.round(G.n_players/4))} Gruppen</p>`;
   if(ph==='gruppen')a=`<button class="btn wide" data-act="selopen">Auswahl freigeben</button><p class="note" style="margin:6px 0 0">Erst, wenn sich die Gruppen gefunden haben.</p>`;
   if(ph==='auswahl'){const n=G.choices.length,all=n>=G.n_groups;a=`<p style="margin:0 0 6px"><b>${n} von ${G.n_groups}</b> Gruppen haben gewählt</p><div class="row"><label for="dur" class="note">Bearbeitungszeit (Min.)</label><input type="number" id="dur" min="1" max="120" value="${dur}"></div><button class="btn wide" data-act="timer" style="margin-top:6px" ${all?'':'disabled'}>Timer starten</button>${all?'':'<button class="btn ghost wide" data-act="timer" style="margin-top:6px">Trotzdem starten</button>'}`}
   if(ph==='bearbeitung'){const l=(G.timer_end-now())/1000;a=`<div class="big ${l<60?'low':''}" id="tm">${l>0?fmt(l):'Zeit um'}</div><div class="row" style="margin-top:6px"><button class="btn ghost" data-act="plus">+1 Min.</button><button class="btn" data-act="present">Zur Präsentation</button></div>`}
-  if(ph==='praesentation'){const c=G.choices.find(x=>x.grp===G.cur);a=`<button class="btn alt wide" data-act="draw">Gruppe auslosen</button>${G.cur?`<div class="draw" style="margin-top:8px"><div class="g">Gruppe ${G.cur}</div><div class="c">${c?esc(c.text):'ohne gewählten Fall'}</div></div>`:''}${G.draws.length?`<p class="note" style="margin:6px 0 2px">Bisher gelost:</p><div class="hist">${G.draws.map(g=>`<span>G${g}</span>`).join('')}</div>`:''}`}
-  const qsel=at('freigegeben')&&!at('bearbeitung')?`<div class="box"><h3>Auswahl erlaubt aus</h3><div class="qsel">${[1,2,3,4].map(q=>`<label><input type="checkbox" data-q="${q}" ${G.allowed.includes(q)?'checked':''}>${SQ[q]}</label>`).join('')}</div><div class="row" style="margin-top:6px"><label for="cap" class="note">Gruppen pro Eintrag</label><input type="number" id="cap" min="1" max="10" value="${G.cap}"></div></div>`:'';
+  if(ph==='praesentation'){const c=G.choices.find(x=>x.grp===G.cur);a=`<button class="btn alt wide" data-act="draw">Gruppe auslosen</button><button class="btn ghost wide" data-act="review" style="margin-top:6px">Rückblick starten (Ende der Vorlesung)</button>${G.cur?`<div class="draw" style="margin-top:8px"><div class="g">Gruppe ${G.cur}</div><div class="c">${c?esc(c.text):'ohne gewählten Fall'}</div></div>`:''}${G.draws.length?`<p class="note" style="margin:6px 0 2px">Bisher gelost:</p><div class="hist">${G.draws.map(g=>`<span>G${g}</span>`).join('')}</div>`:''}`}
+  const qsel=at('freigegeben')&&!at('bearbeitung')&&!isMood(ph)?`<div class="box"><h3>Auswahl erlaubt aus</h3><div class="qsel">${[1,2,3,4].map(q=>`<label><input type="checkbox" data-q="${q}" ${G.allowed.includes(q)?'checked':''}>${SQ[q]}</label>`).join('')}</div><div class="row" style="margin-top:6px"><label for="cap" class="note">Gruppen pro Eintrag</label><input type="number" id="cap" min="1" max="10" value="${G.cap}"></div></div>`:'';
   const gl=G.groups.length?`<div class="box glbox"><h3>Gruppen</h3><div class="gl">${G.groups.map(g=>{const c=G.choices.find(x=>x.grp===g.grp);return `<div class="${c?'ok':''}" title="${esc(g.members.join(', '))}"><b>G${g.grp}</b> <span class="note">${g.members.length} Pers.</span> ${c?'→ '+esc(c.text):'<span class="note">wählt noch …</span>'}</div>`}).join('')}</div></div>`:'';
-  return `<div class="tools"><button class="btn ghost" data-act="back" ${pi(ph)>0?'':'disabled'}>Schritt zurück</button><button class="btn ghost" data-act="save">Matrix speichern</button><button class="btn ghost" data-act="csv">CSV</button><button class="btn ghost" data-act="reset" title="Alles löschen und neu beginnen">Neu</button></div>
-   <div class="box"><div class="stats"><div><b>${G.n_players}</b>Teilnehmende</div><div><b>${G.n_entries}</b>Einträge</div></div></div>
-   <div class="box">${a}</div>${qsel}${gl}`;
+  return `<div class="tools"><button class="btn ghost" data-act="back" ${pi(ph)>0?'':'disabled'}>Schritt zurück</button>${isMood(ph)&&!ph.startsWith('rueck')?'':'<button class="btn ghost" data-act="save">Matrix speichern</button><button class="btn ghost" data-act="csv">CSV</button>'}<button class="btn ghost" data-act="reset" title="Alles löschen und neu beginnen">Neu</button></div>
+   <div class="box"><div class="stats"><div><b>${G.n_players}</b>Teilnehmende</div>${isMood(ph)?`<div><b>${ph.startsWith('rueck')?G.n_mood.r2:G.n_mood.r1}</b>Antworten</div>`:`<div><b>${G.n_entries}</b>Einträge</div>`}</div></div>
+   <div class="box">${a}</div>${qsel}${isMood(ph)?'':gl}`;
 }
 function playerView(){
   if(!G.me)return `<main class="solo"><div class="center"><div class="card"><h2>Willkommen!</h2><p>Gib einen Benutzernamen ein. Er ist nur bei der Gruppeneinteilung sichtbar, nicht bei deinen Einträgen.</p><div class="row"><input type="text" id="nm" maxlength="24" placeholder="Benutzername"><button class="btn" data-act="join">Los</button></div></div></div></main>`;
   const ph=G.phase;
+  if(ph==='stimmung')return moodForm(1,[1,2,3],'Wie geht es dir mit KI?','Spontan antworten, es gibt kein Richtig oder Falsch. Anonym: Der Kurs sieht nur das Gesamtergebnis.');
+  if(ph==='stimmung_ergebnis')return waitCard('Danke!','Lass diese Seite offen. Gleich geht es hier weiter.');
+  if(ph==='rueckblick')return moodForm(2,[3],'Zum Schluss noch einmal','Dieselbe Aussage wie am Anfang. Wie siehst du es jetzt?');
+  if(ph==='rueckblick_ergebnis')return waitCard('Danke fürs Mitmachen!','Das Ergebnis seht ihr vorne.');
   if(!at('freigegeben')){
     const D=U.draft,ok=D.t.trim()&&D.w!==null&&D.d!==null&&D.e!==null,open=ph==='eingabe';
     return `<main class="solo"><div class="center"><div class="card"><p style="margin:0 0 6px">Hallo ${esc(G.me.name)}, dein Themengebiet:</p><span class="cat c${G.me.cat}">${CATS[G.me.cat]}</span>
@@ -351,7 +420,8 @@ function render(){
   $('ph').textContent=PLBL[G.phase]||'';
   $('modeinfo').textContent=LIVE?`Sitzung ${CODE}`:'Demo · andere Teilnehmende simuliert';
   $('seg').hidden=LIVE;$('v-lead').setAttribute('aria-pressed',U.view==='lead');$('v-pl').setAttribute('aria-pressed',U.view==='pl');
-  const html=role()==='lead'?(G.admin?`<main>${matrixHtml('lead')}<div class="side">${leadSide()}</div></main>`:loginView()):playerView();
+  $('ttl').textContent=isMood(G.phase)?'KI im Management':'Meine Woche mit KI';
+  const html=role()==='lead'?(G.admin?`<main>${isMood(G.phase)?moodResults():matrixHtml('lead')}<div class="side">${leadSide()}</div></main>`:loginView()):playerView();
   document.querySelector('main').outerHTML=html;
   qr($('qrsmall'),3);fit();
   if(id&&$(id)){$(id).focus();try{$(id).setSelectionRange(pos,pos)}catch(e){}}
@@ -363,13 +433,14 @@ function saveMatrix(){const css=[...document.styleSheets].map(s=>{try{return [..
 function saveCsv(){const rows=[['Themengebiet','Eintrag','wichtig','dringend','ohne KI erklärbar','Quadrant']].concat((G.entries||[]).map(e=>[CATS[e.cat],e.text,e.w?'ja':'nein',e.d?'ja':'nein',e.e?'ja':'nein',QN[quad(e.w,e.d)][0]]));
   download(`Kurs-Matrix_Eintraege_${new Date().toISOString().slice(0,10)}.csv`,'text/csv',"﻿"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\n'))}
 function addEntry(){const D=U.draft;if(!(D.t.trim()&&D.w!==null&&D.d!==null&&D.e!==null))return;act(async()=>{const r=await API.add(token(),D);U.draft={t:'',w:null,d:null,e:null};return r}).then(()=>$('nt')?.focus())}
-const OPS={end:'end',release:'release',selopen:'selopen',plus:'plus',present:'present',draw:'draw'};
+const OPS={mood_end:'mood_end',start:'start',review_end:'review_end',end:'end',release:'release',selopen:'selopen',plus:'plus',present:'present',draw:'draw'};
 document.body.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.closest('dialog'))return;const a=b.dataset.act;
   if(b.id==='v-lead'||b.id==='v-pl'){U.view=b.id==='v-lead'?'lead':'pl';ls.set('mwk-view',U.view);lastRev=-1;poll();return}
   if(b.id==='qrclose'){$('qrbig').hidden=true;return}
   if(a==='join'){const n=$('nm').value.trim();if(n)act(()=>API.join(token(),n));return}
   if(a==='login'){const p=$('pin').value.trim();act(()=>API.login(token(),p));return}
+  if(b.dataset.mood){const [rd,i,v]=b.dataset.mood.split(':').map(Number);act(()=>API.mood(token(),rd,i,v));return}
   if(b.dataset.d){const [k,v]=b.dataset.d.split(':');U.draft[k]=+v;render();return}
   if(a==='add'){addEntry();return}
   if(b.dataset.del!==undefined){act(()=>API.del(token(),+b.dataset.del));return}
@@ -378,7 +449,8 @@ document.body.addEventListener('click',e=>{
   if(a==='groups'){const n=+$('ng').value||2;U.ng=n;act(()=>API.op(token(),'groups',{n}));return}
   if(a==='timer'){const m=+$('dur').value||20;U.dur=m;act(()=>API.op(token(),'timer',{min:m}));return}
   if(a==='back'){confirmDlg('Einen Schritt zurück?',`Zurück zu „${PLBL[PHASES[pi(G.phase)-1]]}“. Was in diesem Schritt passiert ist (z. B. Gruppen oder Auswahl), wird zurückgesetzt.`,()=>act(()=>API.op(token(),'back')));return}
-  if(a==='reset'){confirmDlg('Alles löschen und neu beginnen?','Alle Teilnehmenden, Einträge, Gruppen und Auswahlen werden gelöscht. Speichert die Matrix vorher, wenn ihr sie behalten wollt.',()=>act(()=>API.op(token(),'reset')));return}
+  if(a==='review'){confirmDlg('Rückblick starten?','Alle sehen dann noch einmal die Aussage vom Anfang. Die Matrix bleibt gespeichert.',()=>act(()=>API.op(token(),'review')));return}
+  if(a==='reset'){confirmDlg('Alles löschen und neu beginnen?','Alle Teilnehmenden, Antworten, Einträge, Gruppen und Auswahlen werden gelöscht. Speichert die Matrix vorher, wenn ihr sie behalten wollt.',()=>act(()=>API.op(token(),'reset')));return}
   if(a==='save'){saveMatrix();return}
   if(a==='csv'){saveCsv();return}
   if(a==='qr'){$('qrbig').hidden=false;$('qrurl').textContent=joinUrl();qr($('qrbox'),10);return}
@@ -392,7 +464,7 @@ window.addEventListener('hashchange',()=>{lastRev=-1;poll()});
 window.addEventListener('resize',fit);
 const typing=()=>document.activeElement&&document.activeElement.matches('input');
 // Abfrage alle 1,5 s; neu gezeichnet wird nur bei Änderungen und nicht mitten im Tippen
-const loop=setInterval(async()=>{const before=lastRev;if(typing()&&G){const r=await API.state(token(),lastRev).catch(()=>null);if(r&&!r.same){G=r;lastRev=r.rev;offset=r.now-Date.now();const c=document.querySelectorAll('.stats b');if(c[0])c[0].textContent=G.n_players;if(c[1])c[1].textContent=G.n_entries}return}poll()},1500);
+const loop=setInterval(async()=>{const before=lastRev;if(typing()&&G){const r=await API.state(token(),lastRev).catch(()=>null);if(r&&!r.same){const ph0=G.phase;G=r;lastRev=r.rev;offset=r.now-Date.now();if(r.phase!==ph0){document.activeElement.blur();render();return}const c=document.querySelectorAll('.stats b');if(c[0])c[0].textContent=G.n_players;if(c[1])c[1].textContent=G.n_entries}return}poll()},1500);
 const clock=setInterval(()=>{const tm=$('tm');if(tm&&G&&G.timer_end){const l=(G.timer_end-now())/1000;tm.textContent=l>0?fmt(l):'Zeit um';tm.classList.toggle('low',l<60)}},500);
 poll();
 }
